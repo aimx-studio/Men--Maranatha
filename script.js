@@ -1,3 +1,7 @@
+// ===== SUPABASE =====
+const SUPABASE_URL = "https://hotryxyvbdbizfivgfft.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhvdHJ5eHl2YmRiaXpmaXZnZmZ0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4MDk1MDMsImV4cCI6MjA5MjM4NTUwM30.e_8rXHLVKl8gGH7r65LzCbXpLVygnHJf3lSvYXqosfw";
+
 // ===== PRECIOS FIJOS =====
 const PRECIOS = {
   PizzaPorcionHawaiana:10500, PizzaPorcionCarnes:10500, PizzaPorcionPollo:10500, PizzaPorcionMexicana:10500,
@@ -148,7 +152,7 @@ function actualizarPago() {
 // ===== ENVÍO PEDIDO =====
 let ultimoEnvio = 0;
 
-function enviarPedido(e) {
+async function enviarPedido(e) {
   e.preventDefault();
 
   const ahora = Date.now();
@@ -287,6 +291,41 @@ if (ensaladaSelect) acomp += " | 🥗 Ensalada: " + ensaladaSelect.value;
     mode: 'no-cors',
     body: formData
   });
+
+  // ── GUARDAR EN SUPABASE ──
+  const fechaPedido = new Date();
+  const pad = n => String(n).padStart(2, "0");
+  const fechaStr = `${fechaPedido.getDate()}/${fechaPedido.getMonth()+1}/${fechaPedido.getFullYear()} ${pad(fechaPedido.getHours())}:${pad(fechaPedido.getMinutes())}:${pad(fechaPedido.getSeconds())}`;
+
+  try {
+    await Promise.race([
+      fetch(`${SUPABASE_URL}/rest/v1/pedidos_maranatha`, {
+        method: "POST",
+        keepalive: true,
+        headers: {
+          "apikey": SUPABASE_KEY,
+          "Authorization": `Bearer ${SUPABASE_KEY}`,
+          "Content-Type": "application/json",
+          "Prefer": "return=minimal"
+        },
+        body: JSON.stringify({
+          Fecha: fechaStr,
+          Nombre: nombre,
+          Telefono: telefono,
+          Platos: platos.join("\n"),
+          Entrega: tipoEntrega,
+          Direccion: direccion,
+          Pago: tipoPago,
+          Total: "$" + Number(total).toLocaleString("es-CO"),
+          Extras: especificaciones,
+          Efectivo: efectivo
+        })
+      }),
+      new Promise(r => setTimeout(r, 4000))
+    ]);
+  } catch (err) {
+    console.warn("Supabase falló:", err);
+  }
 
   ultimoEnvio = ahora;
   const btn = document.querySelector(".btn");
